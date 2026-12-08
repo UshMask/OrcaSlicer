@@ -8,12 +8,14 @@ jobs:
   regression:
     runs-on: ubuntu-24.04
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           ref: e114e887827008eecb6218fd61b6e3f4086bbef4
           persist-credentials: false
       - name: Build the two PR tests with the vendored Catch2
         run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y libboost-dev libssl-dev
           git rev-parse HEAD
           mkdir -p "$RUNNER_TEMP/selection"
           cat > "$RUNNER_TEMP/selection/CMakeLists.txt" <<'CMAKE'
@@ -21,9 +23,12 @@ jobs:
           project(SettingsPageRegression LANGUAGES CXX)
           set(CMAKE_CXX_STANDARD 17)
           set(root "$ENV{GITHUB_WORKSPACE}")
+          include("${root}/version.inc")
+          set(ORCA_CHECK_GCODE_PLACEHOLDERS 0)
+          configure_file("${root}/src/libslic3r/libslic3r_version.h.in" libslic3r_version.h @ONLY)
           add_subdirectory("${root}/tests/catch2" catch2)
           add_executable(selection_tests "${root}/tests/slic3rutils/test_settings_page_switch.cpp")
-          target_include_directories(selection_tests PRIVATE "${root}/src")
+          target_include_directories(selection_tests PRIVATE "${root}/src" "${root}/deps_src" "${CMAKE_CURRENT_BINARY_DIR}")
           target_link_libraries(selection_tests PRIVATE Catch2::Catch2WithMain)
           CMAKE
           cmake -G Ninja -S "$RUNNER_TEMP/selection" -B "$RUNNER_TEMP/build"
